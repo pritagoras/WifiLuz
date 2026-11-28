@@ -4,7 +4,7 @@ Alarma para Android que suena cuando el Wi-Fi vuelve después de un corte de luz
 
 ## Compilar
 
-Requiere JDK 17, Gradle 9.3.1 y Android SDK 36.1. La build de depuración usa
+Requiere JDK 21, Gradle 9.3.1 y Android SDK 36.1. La build de depuración usa
 `debug.keystore` en la raíz (ver `.github/workflows/build-apk.yml`).
 
     gradle :app:testDebugUnitTest
