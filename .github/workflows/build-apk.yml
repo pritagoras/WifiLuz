@@ -6,6 +6,8 @@ on:
   push:
     branches:
       - main
+      - 'fix/**'
+  pull_request:
 
 permissions:
   contents: read
@@ -49,6 +51,9 @@ jobs:
             -keysize 2048 \
             -validity 10000 \
             -dname "CN=Android Debug,O=Android,C=US"
+
+      - name: Correr tests
+        run: gradle :app:testDebugUnitTest --stacktrace
 
       - name: Compilar APK
         run: gradle :app:assembleDebug --stacktrace

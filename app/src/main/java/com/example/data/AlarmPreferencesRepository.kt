@@ -21,6 +21,7 @@ enum class AudioSource {
 
 data class AlarmSettings(
     val isArmed: Boolean = false,
+    val awaitingDisconnect: Boolean = true,
     val selectedAudioUri: String? = null,
     val selectedAudioTitle: String? = null,
     val audioSource: AudioSource = AudioSource.DEFAULT
@@ -30,6 +31,7 @@ class AlarmPreferencesRepository(private val context: Context) {
 
     private object Keys {
         val IS_ARMED = booleanPreferencesKey("is_armed")
+        val AWAITING_DISCONNECT = booleanPreferencesKey("awaiting_disconnect")
         val AUDIO_URI = stringPreferencesKey("selected_audio_uri")
         val AUDIO_TITLE = stringPreferencesKey("selected_audio_title")
         val AUDIO_SOURCE = stringPreferencesKey("selected_audio_source")
@@ -43,6 +45,7 @@ class AlarmPreferencesRepository(private val context: Context) {
 
         AlarmSettings(
             isArmed = prefs[Keys.IS_ARMED] ?: false,
+            awaitingDisconnect = prefs[Keys.AWAITING_DISCONNECT] ?: true,
             selectedAudioUri = prefs[Keys.AUDIO_URI],
             selectedAudioTitle = prefs[Keys.AUDIO_TITLE],
             audioSource = source
@@ -54,6 +57,12 @@ class AlarmPreferencesRepository(private val context: Context) {
     suspend fun setArmed(armed: Boolean) {
         context.dataStore.edit { prefs ->
             prefs[Keys.IS_ARMED] = armed
+        }
+    }
+
+    suspend fun setAwaitingDisconnect(awaiting: Boolean) {
+        context.dataStore.edit { prefs ->
+            prefs[Keys.AWAITING_DISCONNECT] = awaiting
         }
     }
 

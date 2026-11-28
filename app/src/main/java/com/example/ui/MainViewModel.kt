@@ -21,6 +21,7 @@ import com.example.service.ServiceRuntimeState
 import com.example.service.WatchPhase
 import com.example.service.WifiWatchRuntimeState
 import com.example.service.WifiWatchService
+import com.example.service.isOnWifi
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -263,11 +264,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         snackbarMessageFlow.value = null
     }
 
-    private fun checkWifiConnected(): Boolean {
-        val network = connectivityManager.activeNetwork ?: return false
-        val capabilities = connectivityManager.getNetworkCapabilities(network) ?: return false
-        return capabilities.hasTransport(NetworkCapabilities.TRANSPORT_WIFI)
-    }
+    private fun checkWifiConnected(): Boolean = connectivityManager.isOnWifi()
 
     private fun readAlarmVolumePercent(): Int {
         val max = audioManager.getStreamMaxVolume(AudioManager.STREAM_ALARM)

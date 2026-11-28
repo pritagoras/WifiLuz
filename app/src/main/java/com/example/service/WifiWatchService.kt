@@ -31,6 +31,7 @@ import com.example.data.AlarmPreferencesRepository
 import com.example.data.AudioMetadataHelper
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
@@ -50,6 +51,7 @@ class WifiWatchService : Service() {
     private var audioFocusRequest: AudioFocusRequest? = null
     private var vibrator: Vibrator? = null
     private var isRinging = false
+    private var startJob: Job? = null
 
     override fun onCreate() {
         super.onCreate()
@@ -67,9 +69,9 @@ class WifiWatchService : Service() {
                 stopAllAndFinish()
                 return START_NOT_STICKY
             }
-            ACTION_START_WATCH, null -> {
-                startWatching()
-            }
+            ACTION_START_WATCH -> startWatching(restartedBySystem = false)
+            // START_STICKY restart: the system delivers a null intent.
+            null -> startWatching(restartedBySystem = true)
         }
         return START_STICKY
     }
@@ -82,21 +84,9 @@ class WifiWatchService : Service() {
         super.onDestroy()
     }
 
-    private fun startWatching() {
-        val currentlyConnected = isCurrentlyOnWifi()
-        if (triggerDetector == null) {
-            triggerDetector = WifiTriggerDetector(initiallyConnected = currentlyConnected)
-        }
-
-        val initialPhase = if (currentlyConnected) {
-            WatchPhase.WATCHING_ONLINE_WAIT_DROP
-        } else {
-            WatchPhase.WATCHING_OFFLINE
-        }
-        if (!isRinging) {
-            WifiWatchRuntimeState.updatePhase(initialPhase, usedFallbackTone = false)
-        }
-
+    private fun startWatching(restartedBySystem: Boolean) {
+        val currentlyConnected = connectivityManager.isOnWifi()
+        // startForeground must run right away, before reading preferences.
         val notification = if (isRinging) {
             buildRingingNotification()
         } else {
@@ -118,11 +108,30 @@ class WifiWatchService : Service() {
             startForeground(NOTIFICATION_ID, notification)
         }
 
-        serviceScope.launch {
-            preferencesRepository.setArmed(true)
-        }
+        if (triggerDetector != null || startJob?.isActive == true) return
 
-        registerWifiCallback()
+        startJob = serviceScope.launch {
+            val saved = preferencesRepository.getSettings()
+            if (restartedBySystem && !saved.isArmed) {
+                stopAllAndFinish()
+                return@launch
+            }
+
+            val connected = connectivityManager.isOnWifi()
+            // When resuming, keep an outage that was already seen. If Wi-Fi is down now,
+            // the next connection must ring.
+            val awaitingDisconnect = connected && (!saved.isArmed || saved.awaitingDisconnect)
+            triggerDetector = WifiTriggerDetector(initiallyConnected = awaitingDisconnect)
+            preferencesRepository.setAwaitingDisconnect(awaitingDisconnect)
+            preferencesRepository.setArmed(true)
+
+            WifiWatchRuntimeState.updatePhase(
+                if (connected) WatchPhase.WATCHING_ONLINE_WAIT_DROP else WatchPhase.WATCHING_OFFLINE,
+                usedFallbackTone = false
+            )
+            notificationManager.notify(NOTIFICATION_ID, buildWatchingNotification(connected))
+            registerWifiCallback()
+        }
     }
 
     private fun registerWifiCallback() {
@@ -149,6 +158,7 @@ class WifiWatchService : Service() {
                     // can still return the network that was just lost.
                     detector.onWifiLost(network)
                     if (!detector.isConnected) {
+                        preferencesRepository.setAwaitingDisconnect(detector.awaitingDisconnect)
                         if (!isRinging) {
                             WifiWatchRuntimeState.updatePhase(WatchPhase.WATCHING_OFFLINE)
                             notificationManager.notify(
@@ -203,6 +213,12 @@ class WifiWatchService : Service() {
         if (fallbackUri != null && tryStartMediaPlayer(fallbackUri, alarmAttrs)) {
             val hadCustomUri = !customUriString.isNullOrBlank()
             return false to hadCustomUri
+        }
+
+        // Last resort: a tone shipped inside the app, so the alarm is never silent.
+        val bundledUri = Uri.parse("android.resource://$packageName/${R.raw.alarma}")
+        if (tryStartMediaPlayer(bundledUri, alarmAttrs)) {
+            return false to true
         }
 
         return false to true
@@ -294,6 +310,8 @@ class WifiWatchService : Service() {
     }
 
     private fun cleanupResources() {
+        startJob?.cancel()
+        startJob = null
         isRinging = false
         triggerDetector = null
 
@@ -330,12 +348,6 @@ class WifiWatchService : Service() {
             }
         }
         wakeLock = null
-    }
-
-    private fun isCurrentlyOnWifi(): Boolean {
-        val activeNetwork = connectivityManager.activeNetwork ?: return false
-        val capabilities = connectivityManager.getNetworkCapabilities(activeNetwork) ?: return false
-        return capabilities.hasTransport(NetworkCapabilities.TRANSPORT_WIFI)
     }
 
     private fun resolveVibrator(): Vibrator? {

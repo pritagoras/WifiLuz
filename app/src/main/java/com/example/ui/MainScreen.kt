@@ -77,6 +77,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -138,10 +139,17 @@ fun MainScreen(
         }
     }
 
+    // Set when the permission dialog was opened by the power button.
+    var armAfterPermission by rememberSaveable { mutableStateOf(false) }
+
     val notificationPermissionLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.RequestPermission()
     ) { granted ->
         hasNotificationPermission = granted
+        if (armAfterPermission) {
+            armAfterPermission = false
+            viewModel.togglePower()
+        }
     }
 
     val audioPickerLauncher = rememberLauncherForActivityResult(
@@ -220,11 +228,13 @@ fun MainScreen(
                                     Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
                                     uiState.phase == WatchPhase.IDLE
                                 ) {
+                                    armAfterPermission = true
                                     notificationPermissionLauncher.launch(
                                         Manifest.permission.POST_NOTIFICATIONS
                                     )
+                                } else {
+                                    viewModel.togglePower()
                                 }
-                                viewModel.togglePower()
                             }
                         )
                     }
@@ -296,11 +306,13 @@ fun MainScreen(
                                     Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
                                     uiState.phase == WatchPhase.IDLE
                                 ) {
+                                    armAfterPermission = true
                                     notificationPermissionLauncher.launch(
                                         Manifest.permission.POST_NOTIFICATIONS
                                     )
+                                } else {
+                                    viewModel.togglePower()
                                 }
-                                viewModel.togglePower()
                             }
                         )
 
