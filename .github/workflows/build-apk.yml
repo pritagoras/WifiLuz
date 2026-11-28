@@ -58,6 +58,20 @@ jobs:
       - name: Compilar APK
         run: gradle :app:assembleDebug --stacktrace
 
+      # Solo comprueba que la versión release compila. La clave es descartable y el
+      # resultado no se publica: el AAB para Play se firma con tu propia clave.
+      - name: Verificar build release
+        env:
+          KEYSTORE_PATH: ${{ runner.temp }}/ci.jks
+          STORE_PASSWORD: solo-ci
+          KEY_PASSWORD: solo-ci
+        run: |
+          keytool -genkeypair -keystore "$KEYSTORE_PATH" -storepass solo-ci -keypass solo-ci \
+            -alias upload -keyalg RSA -keysize 2048 -validity 1 -dname "CN=CI"
+          gradle :app:bundleRelease --stacktrace
+          echo "Permisos del manifiesto final:"
+          grep -rhE 'uses-permission|package=' app/build/intermediates/merged_manifests/release | sort -u
+
       - name: Publicar APK
         uses: actions/upload-artifact@v4
         with:

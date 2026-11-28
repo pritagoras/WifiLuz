@@ -16,9 +16,9 @@ Requiere JDK 21, Gradle 9.3.1 y Android SDK 36.1. La build de depuración usa
 2. Repetir con la pantalla apagada, sin cargador y con un corte de 30 minutos o más.
 3. Activar sin Wi-Fi y prender el router.
 
-## Pendiente para Play Store
+## Publicar en Play Store
 
-- `applicationId` definitivo.
-- AAB release firmado.
-- Tipo de servicio en primer plano y su declaración.
-- Publicar la política de privacidad (`PRIVACIDAD.md`).
+1. Android Studio: Build > Generate Signed Bundle/APK > Android App Bundle, variante `release`.
+2. Crear la clave de subida (alias `upload`), guardarla fuera del repo y hacer una copia.
+3. Subir el AAB a Play Console. Textos e imágenes en `play/`.
+4. En cada versión nueva, subir `versionCode` en `app/build.gradle.kts`.
