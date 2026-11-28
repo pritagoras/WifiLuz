@@ -136,7 +136,7 @@ class WifiWatchService : Service() {
             override fun onAvailable(network: Network) {
                 serviceScope.launch {
                     val detector = triggerDetector ?: return@launch
-                    if (detector.onWifiAvailable()) {
+                    if (detector.onWifiAvailable(network)) {
                         triggerAlarm()
                     }
                 }
@@ -145,9 +145,10 @@ class WifiWatchService : Service() {
             override fun onLost(network: Network) {
                 serviceScope.launch {
                     val detector = triggerDetector ?: return@launch
-                    val stillConnected = isCurrentlyOnWifi()
-                    if (!stillConnected) {
-                        detector.onWifiLost()
+                    // Decide from the callback's own events: querying activeNetwork here
+                    // can still return the network that was just lost.
+                    detector.onWifiLost(network)
+                    if (!detector.isConnected) {
                         if (!isRinging) {
                             WifiWatchRuntimeState.updatePhase(WatchPhase.WATCHING_OFFLINE)
                             notificationManager.notify(

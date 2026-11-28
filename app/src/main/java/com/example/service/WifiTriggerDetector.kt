@@ -15,15 +15,23 @@ class WifiTriggerDetector(initiallyConnected: Boolean) {
     var hasTriggered: Boolean = false
         private set
 
-    fun onWifiAvailable(): Boolean {
+    // Wi-Fi networks reported by the callback and not yet lost.
+    private val activeNetworks = mutableSetOf<Any>()
+
+    val isConnected: Boolean
+        get() = activeNetworks.isNotEmpty()
+
+    fun onWifiAvailable(network: Any): Boolean {
+        activeNetworks.add(network)
         if (hasTriggered) return false
         if (awaitingDisconnect) return false
         hasTriggered = true
         return true
     }
 
-    fun onWifiLost() {
-        if (!hasTriggered) {
+    fun onWifiLost(network: Any) {
+        activeNetworks.remove(network)
+        if (activeNetworks.isEmpty() && !hasTriggered) {
             awaitingDisconnect = false
         }
     }
