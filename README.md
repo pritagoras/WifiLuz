@@ -1,6 +1,6 @@
 # LuzWiFi
 
-Alarma para Android que suena cuando el Wi-Fi vuelve después de un corte de luz.
+Alarma para Android que suena cuando vuelve el Wi-Fi o la carga después de un corte de luz.
 
 ## Compilar
 
@@ -15,6 +15,8 @@ Requiere JDK 21, Gradle 9.3.1 y Android SDK 36.1. La build de depuración usa
 1. Activar con Wi-Fi conectado, apagar el router, esperar y volver a prenderlo.
 2. Repetir con la pantalla apagada, sin cargador y con un corte de 30 minutos o más.
 3. Activar sin Wi-Fi y prender el router.
+4. Solo cargador: enchufar, activar, cortar la corriente y devolverla.
+5. Las dos opciones: debe sonar con la primera que vuelva.
 
 ## Publicar en Play Store
 

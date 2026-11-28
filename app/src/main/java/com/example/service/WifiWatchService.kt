@@ -5,8 +5,10 @@ import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
 import android.app.Service
+import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
+import android.content.IntentFilter
 import android.content.pm.ServiceInfo
 import android.media.AudioAttributes
 import android.media.AudioFocusRequest
@@ -25,6 +27,7 @@ import android.os.Vibrator
 import android.os.VibratorManager
 import androidx.core.app.NotificationCompat
 import androidx.core.app.ServiceCompat
+import androidx.core.content.ContextCompat
 import com.example.MainActivity
 import com.example.R
 import com.example.data.AlarmPreferencesRepository
@@ -44,7 +47,9 @@ class WifiWatchService : Service() {
     private lateinit var notificationManager: NotificationManager
     private lateinit var audioManager: AudioManager
 
-    private var triggerDetector: WifiTriggerDetector? = null
+    private var wifiDetector: TriggerDetector? = null
+    private var chargerDetector: TriggerDetector? = null
+    private var batteryReceiver: BroadcastReceiver? = null
     private var networkCallback: ConnectivityManager.NetworkCallback? = null
     private var mediaPlayer: MediaPlayer? = null
     private var wakeLock: PowerManager.WakeLock? = null
@@ -85,12 +90,11 @@ class WifiWatchService : Service() {
     }
 
     private fun startWatching(restartedBySystem: Boolean) {
-        val currentlyConnected = connectivityManager.isOnWifi()
         // startForeground must run right away, before reading preferences.
         val notification = if (isRinging) {
             buildRingingNotification()
         } else {
-            buildWatchingNotification(currentlyConnected)
+            buildWatchingNotification(waitingForDrop = false)
         }
 
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
@@ -108,7 +112,7 @@ class WifiWatchService : Service() {
             startForeground(NOTIFICATION_ID, notification)
         }
 
-        if (triggerDetector != null || startJob?.isActive == true) return
+        if (wifiDetector != null || chargerDetector != null || startJob?.isActive == true) return
 
         startJob = serviceScope.launch {
             val saved = preferencesRepository.getSettings()
@@ -117,21 +121,67 @@ class WifiWatchService : Service() {
                 return@launch
             }
 
-            val connected = connectivityManager.isOnWifi()
-            // When resuming, keep an outage that was already seen. If Wi-Fi is down now,
-            // the next connection must ring.
-            val awaitingDisconnect = connected && (!saved.isArmed || saved.awaitingDisconnect)
-            triggerDetector = WifiTriggerDetector(initiallyConnected = awaitingDisconnect)
-            preferencesRepository.setAwaitingDisconnect(awaitingDisconnect)
+            // When resuming, keep an outage that was already seen. A source that is down
+            // now must ring on its next connection.
+            if (saved.useWifi) {
+                val awaiting = connectivityManager.isOnWifi() &&
+                    (!saved.isArmed || saved.awaitingDisconnect)
+                wifiDetector = TriggerDetector(initiallyConnected = awaiting)
+                preferencesRepository.setAwaitingDisconnect(awaiting)
+            }
+            if (saved.useCharger) {
+                val awaiting = isCharging() && (!saved.isArmed || saved.awaitingUnplug)
+                chargerDetector = TriggerDetector(initiallyConnected = awaiting)
+                preferencesRepository.setAwaitingUnplug(awaiting)
+            }
             preferencesRepository.setArmed(true)
 
-            WifiWatchRuntimeState.updatePhase(
-                if (connected) WatchPhase.WATCHING_ONLINE_WAIT_DROP else WatchPhase.WATCHING_OFFLINE,
-                usedFallbackTone = false
-            )
-            notificationManager.notify(NOTIFICATION_ID, buildWatchingNotification(connected))
-            registerWifiCallback()
+            updateWatchingState()
+            if (saved.useWifi) registerWifiCallback()
+            if (saved.useCharger) registerBatteryReceiver()
         }
+    }
+
+    /** "Waiting for a drop" only while every selected source is still connected. */
+    private fun updateWatchingState() {
+        if (isRinging) return
+        val waitingForDrop = listOfNotNull(wifiDetector, chargerDetector)
+            .all { it.awaitingDisconnect }
+        WifiWatchRuntimeState.updatePhase(
+            if (waitingForDrop) WatchPhase.WATCHING_ONLINE_WAIT_DROP else WatchPhase.WATCHING_OFFLINE,
+            usedFallbackTone = false
+        )
+        notificationManager.notify(NOTIFICATION_ID, buildWatchingNotification(waitingForDrop))
+    }
+
+    private fun registerBatteryReceiver() {
+        if (batteryReceiver != null) return
+        val receiver = object : BroadcastReceiver() {
+            override fun onReceive(context: Context, intent: Intent) {
+                val plugged = intent.isPluggedIn()
+                serviceScope.launch {
+                    val detector = chargerDetector ?: return@launch
+                    if (plugged) {
+                        if (detector.onSourceAvailable(CHARGER)) triggerAlarm()
+                    } else {
+                        val wasAwaiting = detector.awaitingDisconnect
+                        detector.onSourceLost(CHARGER)
+                        if (wasAwaiting) {
+                            preferencesRepository.setAwaitingUnplug(false)
+                            updateWatchingState()
+                        }
+                    }
+                }
+            }
+        }
+        batteryReceiver = receiver
+        // The battery broadcast is sticky: the current state arrives right after registering.
+        ContextCompat.registerReceiver(
+            this,
+            receiver,
+            IntentFilter(Intent.ACTION_BATTERY_CHANGED),
+            ContextCompat.RECEIVER_NOT_EXPORTED
+        )
     }
 
     private fun registerWifiCallback() {
@@ -144,8 +194,8 @@ class WifiWatchService : Service() {
         val callback = object : ConnectivityManager.NetworkCallback() {
             override fun onAvailable(network: Network) {
                 serviceScope.launch {
-                    val detector = triggerDetector ?: return@launch
-                    if (detector.onWifiAvailable(network)) {
+                    val detector = wifiDetector ?: return@launch
+                    if (detector.onSourceAvailable(network)) {
                         triggerAlarm()
                     }
                 }
@@ -153,19 +203,13 @@ class WifiWatchService : Service() {
 
             override fun onLost(network: Network) {
                 serviceScope.launch {
-                    val detector = triggerDetector ?: return@launch
+                    val detector = wifiDetector ?: return@launch
                     // Decide from the callback's own events: querying activeNetwork here
                     // can still return the network that was just lost.
-                    detector.onWifiLost(network)
+                    detector.onSourceLost(network)
                     if (!detector.isConnected) {
                         preferencesRepository.setAwaitingDisconnect(detector.awaitingDisconnect)
-                        if (!isRinging) {
-                            WifiWatchRuntimeState.updatePhase(WatchPhase.WATCHING_OFFLINE)
-                            notificationManager.notify(
-                                NOTIFICATION_ID,
-                                buildWatchingNotification(waitingForDrop = false)
-                            )
-                        }
+                        updateWatchingState()
                     }
                 }
             }
@@ -313,7 +357,10 @@ class WifiWatchService : Service() {
         startJob?.cancel()
         startJob = null
         isRinging = false
-        triggerDetector = null
+        wifiDetector = null
+        chargerDetector = null
+        batteryReceiver?.let { runCatching { unregisterReceiver(it) } }
+        batteryReceiver = null
 
         networkCallback?.let { cb ->
             runCatching { connectivityManager.unregisterNetworkCallback(cb) }
@@ -460,6 +507,7 @@ class WifiWatchService : Service() {
         private const val CHANNEL_WATCHING_ID = "wifi_watch_channel"
         private const val CHANNEL_ALARM_ID = "wifi_alarm_channel"
         private const val NOTIFICATION_ID = 4102
+        private const val CHARGER = "charger"
 
         fun startIntent(context: Context): Intent =
             Intent(context, WifiWatchService::class.java).apply { action = ACTION_START_WATCH }

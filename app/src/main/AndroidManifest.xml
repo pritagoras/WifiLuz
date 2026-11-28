@@ -35,7 +35,7 @@
             android:foregroundServiceType="specialUse">
             <property
                 android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
-                android:value="User-armed alarm that waits for Wi-Fi to return after a power outage and then rings. The user starts and stops it; an ongoing notification is shown while it waits." />
+                android:value="User-armed alarm that waits for Wi-Fi or charging to return after a power outage and then rings. The user starts and stops it; an ongoing notification is shown while it waits." />
         </service>
     </application>
 

@@ -43,6 +43,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -70,6 +71,7 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
@@ -247,6 +249,12 @@ fun MainScreen(
                         verticalArrangement = Arrangement.spacedBy(16.dp)
                     ) {
                         NightHorizonBanner(phase = uiState.phase)
+                        TriggerSourcesCard(
+                            useWifi = uiState.useWifi,
+                            useCharger = uiState.useCharger,
+                            enabled = uiState.phase == WatchPhase.IDLE,
+                            onChange = viewModel::setSources
+                        )
                         SongSelectorCard(
                             selectedTitle = uiState.selectedAudioTitle,
                             audioSource = uiState.audioSource,
@@ -314,6 +322,13 @@ fun MainScreen(
                                     viewModel.togglePower()
                                 }
                             }
+                        )
+
+                        TriggerSourcesCard(
+                            useWifi = uiState.useWifi,
+                            useCharger = uiState.useCharger,
+                            enabled = uiState.phase == WatchPhase.IDLE,
+                            onChange = viewModel::setSources
                         )
 
                         SongSelectorCard(
@@ -936,5 +951,79 @@ private fun GuardrailBanners(
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun TriggerSourcesCard(
+    useWifi: Boolean,
+    useCharger: Boolean,
+    enabled: Boolean,
+    onChange: (useWifi: Boolean, useCharger: Boolean) -> Unit
+) {
+    Card(
+        shape = RoundedCornerShape(18.dp),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Column(modifier = Modifier.padding(16.dp)) {
+            Text(
+                text = stringResource(R.string.sources_title),
+                style = MaterialTheme.typography.titleMedium,
+                color = MaterialTheme.colorScheme.onSurface
+            )
+            // At least one source stays on.
+            SourceRow(
+                title = stringResource(R.string.source_wifi),
+                description = stringResource(R.string.source_wifi_desc),
+                checked = useWifi,
+                enabled = enabled && (!useWifi || useCharger),
+                onCheckedChange = { onChange(it, useCharger) }
+            )
+            SourceRow(
+                title = stringResource(R.string.source_charger),
+                description = stringResource(R.string.source_charger_desc),
+                checked = useCharger,
+                enabled = enabled && (!useCharger || useWifi),
+                onCheckedChange = { onChange(useWifi, it) }
+            )
+        }
+    }
+}
+
+@Composable
+private fun SourceRow(
+    title: String,
+    description: String,
+    checked: Boolean,
+    enabled: Boolean,
+    onCheckedChange: (Boolean) -> Unit
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .toggleable(
+                value = checked,
+                enabled = enabled,
+                role = Role.Switch,
+                onValueChange = onCheckedChange
+            )
+            .padding(top = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = title,
+                style = MaterialTheme.typography.bodyLarge,
+                color = MaterialTheme.colorScheme.onSurface
+            )
+            Text(
+                text = description,
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+        Switch(checked = checked, onCheckedChange = null, enabled = enabled)
     }
 }

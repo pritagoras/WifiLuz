@@ -22,6 +22,9 @@ enum class AudioSource {
 data class AlarmSettings(
     val isArmed: Boolean = false,
     val awaitingDisconnect: Boolean = true,
+    val awaitingUnplug: Boolean = true,
+    val useWifi: Boolean = true,
+    val useCharger: Boolean = false,
     val selectedAudioUri: String? = null,
     val selectedAudioTitle: String? = null,
     val audioSource: AudioSource = AudioSource.DEFAULT
@@ -32,6 +35,9 @@ class AlarmPreferencesRepository(private val context: Context) {
     private object Keys {
         val IS_ARMED = booleanPreferencesKey("is_armed")
         val AWAITING_DISCONNECT = booleanPreferencesKey("awaiting_disconnect")
+        val AWAITING_UNPLUG = booleanPreferencesKey("awaiting_unplug")
+        val USE_WIFI = booleanPreferencesKey("use_wifi")
+        val USE_CHARGER = booleanPreferencesKey("use_charger")
         val AUDIO_URI = stringPreferencesKey("selected_audio_uri")
         val AUDIO_TITLE = stringPreferencesKey("selected_audio_title")
         val AUDIO_SOURCE = stringPreferencesKey("selected_audio_source")
@@ -46,6 +52,9 @@ class AlarmPreferencesRepository(private val context: Context) {
         AlarmSettings(
             isArmed = prefs[Keys.IS_ARMED] ?: false,
             awaitingDisconnect = prefs[Keys.AWAITING_DISCONNECT] ?: true,
+            awaitingUnplug = prefs[Keys.AWAITING_UNPLUG] ?: true,
+            useWifi = prefs[Keys.USE_WIFI] ?: true,
+            useCharger = prefs[Keys.USE_CHARGER] ?: false,
             selectedAudioUri = prefs[Keys.AUDIO_URI],
             selectedAudioTitle = prefs[Keys.AUDIO_TITLE],
             audioSource = source
@@ -63,6 +72,20 @@ class AlarmPreferencesRepository(private val context: Context) {
     suspend fun setAwaitingDisconnect(awaiting: Boolean) {
         context.dataStore.edit { prefs ->
             prefs[Keys.AWAITING_DISCONNECT] = awaiting
+        }
+    }
+
+    suspend fun setAwaitingUnplug(awaiting: Boolean) {
+        context.dataStore.edit { prefs ->
+            prefs[Keys.AWAITING_UNPLUG] = awaiting
+        }
+    }
+
+    suspend fun setSources(useWifi: Boolean, useCharger: Boolean) {
+        if (!useWifi && !useCharger) return
+        context.dataStore.edit { prefs ->
+            prefs[Keys.USE_WIFI] = useWifi
+            prefs[Keys.USE_CHARGER] = useCharger
         }
     }
 

@@ -40,7 +40,9 @@ data class MainUiState(
     val isPreviewPlaying: Boolean = false,
     val isAlarmVolumeLow: Boolean = false,
     val alarmVolumePercent: Int = 100,
-    val snackbarMessage: String? = null
+    val snackbarMessage: String? = null,
+    val useWifi: Boolean = true,
+    val useCharger: Boolean = false
 )
 
 class MainViewModel(application: Application) : AndroidViewModel(application) {
@@ -96,7 +98,9 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             isPreviewPlaying = previewPlaying,
             isAlarmVolumeLow = volPercent <= 20,
             alarmVolumePercent = volPercent,
-            snackbarMessage = snackbar
+            snackbarMessage = snackbar,
+            useWifi = settings.useWifi,
+            useCharger = settings.useCharger
         )
     }.stateIn(
         scope = viewModelScope,
@@ -153,6 +157,10 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 )
             }
         }
+    }
+
+    fun setSources(useWifi: Boolean, useCharger: Boolean) {
+        viewModelScope.launch { repository.setSources(useWifi, useCharger) }
     }
 
     fun onAudioFilePicked(uri: Uri) {
