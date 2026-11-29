@@ -1,4 +1,4 @@
-package com.example.ui
+package com.pritagoras.volvio.ui
 
 import android.Manifest
 import android.app.Activity
@@ -103,10 +103,10 @@ import androidx.core.content.ContextCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.example.R
-import com.example.data.AudioSource
-import com.example.service.WatchPhase
-import com.example.ui.theme.LocalLuzWifiColors
+import com.pritagoras.volvio.R
+import com.pritagoras.volvio.data.AudioSource
+import com.pritagoras.volvio.service.WatchPhase
+import com.pritagoras.volvio.ui.theme.LocalVolvioColors
 
 @Composable
 fun MainScreen(
@@ -116,7 +116,7 @@ fun MainScreen(
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val context = LocalContext.current
     val snackbarHostState = remember { SnackbarHostState() }
-    val extColors = LocalLuzWifiColors.current
+    val extColors = LocalVolvioColors.current
 
     var hasNotificationPermission by remember {
         mutableStateOf(
@@ -374,7 +374,7 @@ fun MainScreen(
 
 @Composable
 private fun HeaderBar(isWifiConnected: Boolean) {
-    val extColors = LocalLuzWifiColors.current
+    val extColors = LocalVolvioColors.current
     val badgeColor by animateColorAsState(
         targetValue = if (isWifiConnected) {
             extColors.wifiConnected.copy(alpha = 0.14f)
@@ -452,7 +452,7 @@ private fun HeaderBar(isWifiConnected: Boolean) {
 
 @Composable
 private fun NightHorizonBanner(phase: WatchPhase) {
-    val extColors = LocalLuzWifiColors.current
+    val extColors = LocalVolvioColors.current
     val borderColor by animateColorAsState(
         targetValue = when (phase) {
             WatchPhase.RINGING -> extColors.alarmGlow.copy(alpha = 0.7f)
@@ -501,7 +501,7 @@ private fun PowerControlHero(
     phase: WatchPhase,
     onToggle: () -> Unit
 ) {
-    val extColors = LocalLuzWifiColors.current
+    val extColors = LocalVolvioColors.current
     val isArmed = phase != WatchPhase.IDLE
     val isRinging = phase == WatchPhase.RINGING
 
@@ -701,7 +701,7 @@ private fun SongSelectorCard(
     onPickRingtone: () -> Unit,
     onTogglePreview: () -> Unit
 ) {
-    val extColors = LocalLuzWifiColors.current
+    val extColors = LocalVolvioColors.current
     val resolvedTitle = selectedTitle ?: stringResource(R.string.song_default_title)
     val sourceLabel = when (audioSource) {
         AudioSource.FILE -> stringResource(R.string.song_source_file)
@@ -857,7 +857,7 @@ private fun GuardrailBanners(
     onRequestNotifications: () -> Unit,
     onAdjustVolume: () -> Unit
 ) {
-    val extColors = LocalLuzWifiColors.current
+    val extColors = LocalVolvioColors.current
 
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         AnimatedVisibility(visible = showNotificationPrompt) {

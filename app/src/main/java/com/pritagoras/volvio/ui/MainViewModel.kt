@@ -1,4 +1,4 @@
-package com.example.ui
+package com.pritagoras.volvio.ui
 
 import android.app.Application
 import android.content.Context
@@ -12,16 +12,16 @@ import android.net.Uri
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
-import com.example.R
-import com.example.data.AlarmPreferencesRepository
-import com.example.data.AlarmSettings
-import com.example.data.AudioMetadataHelper
-import com.example.data.AudioSource
-import com.example.service.ServiceRuntimeState
-import com.example.service.WatchPhase
-import com.example.service.WifiWatchRuntimeState
-import com.example.service.WifiWatchService
-import com.example.service.isOnWifi
+import com.pritagoras.volvio.R
+import com.pritagoras.volvio.data.AlarmPreferencesRepository
+import com.pritagoras.volvio.data.AlarmSettings
+import com.pritagoras.volvio.data.AudioMetadataHelper
+import com.pritagoras.volvio.data.AudioSource
+import com.pritagoras.volvio.service.ServiceRuntimeState
+import com.pritagoras.volvio.service.WatchPhase
+import com.pritagoras.volvio.service.WifiWatchRuntimeState
+import com.pritagoras.volvio.service.WifiWatchService
+import com.pritagoras.volvio.service.isOnWifi
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted

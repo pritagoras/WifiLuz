@@ -1,9 +1,24 @@
-# Política de privacidad de LuzWiFi (borrador)
+# Política de privacidad de Volvió
 
-LuzWiFi no recopila, no envía ni comparte datos personales.
+**Última actualización:** 28 de noviembre de 2026
 
-- Solo consulta si el teléfono está conectado a Wi-Fi y si está cargando. No lee el nombre de la red ni la ubicación.
-- Guarda en el teléfono si la alarma está activada y el audio elegido.
-- No tiene cuentas, publicidad ni analíticas, y no pide permiso de acceso a internet.
+Volvió no recopila, transmite ni comparte datos personales.
 
-Contacto: [completar correo]
+## Información utilizada
+
+- Consulta el estado de la conexión Wi-Fi y del cargador para detectar interrupciones y reconexiones. No lee el nombre (SSID) de la red ni accede a la ubicación.
+- Guarda únicamente en el dispositivo las preferencias de vigilancia, las señales elegidas y la referencia al audio seleccionado por la persona usuaria.
+- No crea cuentas ni utiliza servidores, analítica, publicidad o herramientas de seguimiento.
+- La aplicación no solicita el permiso de acceso a Internet y no envía información a terceros.
+
+## Almacenamiento y control
+
+Las preferencias y la referencia al audio se conservan localmente en el dispositivo. La persona usuaria puede desactivar la vigilancia desde la aplicación o desde su notificación y puede eliminar los datos locales al borrar los datos de la aplicación o desinstalarla.
+
+## Contacto
+
+Antes de publicar, reemplazar este texto por una dirección de contacto válida del desarrollador:
+
+**Correo:** [completar correo]
+
+Esta política describe la versión actual de Volvió. Si se incorporan anuncios, analítica, sincronización en la nube u otros servicios, deberá actualizarse antes de distribuir esa versión.

@@ -1,4 +1,4 @@
-package com.example
+package com.pritagoras.volvio
 
 import android.os.Bundle
 import androidx.activity.ComponentActivity
@@ -6,9 +6,9 @@ import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
-import com.example.ui.MainScreen
-import com.example.ui.MainViewModel
-import com.example.ui.theme.LuzWifiTheme
+import com.pritagoras.volvio.ui.MainScreen
+import com.pritagoras.volvio.ui.MainViewModel
+import com.pritagoras.volvio.ui.theme.VolvioTheme
 
 class MainActivity : ComponentActivity() {
 
@@ -21,7 +21,7 @@ class MainActivity : ComponentActivity() {
             navigationBarStyle = SystemBarStyle.dark(android.graphics.Color.TRANSPARENT)
         )
         setContent {
-            LuzWifiTheme {
+            VolvioTheme {
                 MainScreen(viewModel = viewModel)
             }
         }

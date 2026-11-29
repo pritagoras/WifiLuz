@@ -1,4 +1,4 @@
-package com.example.service
+package com.pritagoras.volvio.service
 
 import android.content.Context
 import android.content.Intent

@@ -1,16 +1,16 @@
 <resources>
-    <string name="app_name">LuzWiFi</string>
-    <string name="app_subtitle">Alarma cuando vuelve la luz</string>
+    <string name="app_name">Volvió</string>
+    <string name="app_subtitle">Volvió la luz. Volvió.</string>
     <string name="wifi_connected">Wi-Fi conectado</string>
     <string name="wifi_disconnected">Sin Wi-Fi</string>
     <string name="status_idle_title">Desactivado</string>
-    <string name="status_idle_subtitle">Actívalo antes de dormir si se cortó la luz</string>
-    <string name="status_watching_offline_title">Esperando la luz</string>
-    <string name="status_watching_offline_subtitle">Tu canción sonará apenas vuelva</string>
+    <string name="status_idle_subtitle">Actívala antes del corte para enterarte cuando vuelva.</string>
+    <string name="status_watching_offline_title">Esperando una señal</string>
+    <string name="status_watching_offline_subtitle">La alarma sonará cuando vuelva alguna de las señales elegidas.</string>
     <string name="status_watching_online_title">Vigilancia en espera</string>
-    <string name="status_watching_online_subtitle">Todo conectado ahora. Sonará si se corta y vuelve</string>
-    <string name="status_ringing_title">¡Volvió la luz!</string>
-    <string name="status_ringing_subtitle">Volvió la señal. Toca abajo para apagar la alarma</string>
+    <string name="status_watching_online_subtitle">Las señales están activas. Si alguna se corta y vuelve, sonará.</string>
+    <string name="status_ringing_title">¡Volvió!</string>
+    <string name="status_ringing_subtitle">La señal elegida volvió. Toca abajo para apagar la alarma.</string>
     <string name="action_activate">Activar</string>
     <string name="action_deactivate">Desactivar</string>
     <string name="action_stop_alarm">Apagar alarma</string>
@@ -30,14 +30,14 @@
     <string name="alarm_volume_low_desc">Sube el volumen de alarma para asegurarte de escucharlo al despertar.</string>
     <string name="alarm_volume_adjust_button">Subir volumen</string>
     <string name="notif_channel_watching_name">Vigilancia</string>
-    <string name="notif_channel_watching_desc">Mantiene activa la espera mientras duermes</string>
+    <string name="notif_channel_watching_desc">Mantiene activa la vigilancia de las señales elegidas</string>
     <string name="notif_channel_alarm_name">Alarma de reconexión</string>
-    <string name="notif_channel_alarm_desc">Aviso urgente cuando vuelve el Wi-Fi o la carga</string>
-    <string name="notif_watching_title">LuzWiFi activo</string>
-    <string name="notif_watching_text_offline">Esperando que vuelva la luz…</string>
-    <string name="notif_watching_text_online">Sonará si se corta y vuelve.</string>
-    <string name="notif_ringing_title">¡Volvió la luz!</string>
-    <string name="notif_ringing_text">Reproduciendo tu alarma de despertar</string>
+    <string name="notif_channel_alarm_desc">Aviso cuando vuelve alguna de las señales elegidas</string>
+    <string name="notif_watching_title">Volvió está activo</string>
+    <string name="notif_watching_text_offline">Esperando que vuelva alguna señal elegida…</string>
+    <string name="notif_watching_text_online">Todo conectado. Sonará cuando una señal se interrumpa y vuelva.</string>
+    <string name="notif_ringing_title">¡Volvió!</string>
+    <string name="notif_ringing_text">La señal elegida volvió. Reproduciendo tu alarma.</string>
     <string name="cd_hero_illustration">Ilustración de ventana nocturna esperando el amanecer</string>
     <string name="cd_power_button">Botón principal para activar o desactivar la alarma</string>
     <string name="cd_song_icon">Icono de música seleccionada</string>
@@ -45,7 +45,7 @@
     <string name="error_open_audio">No se pudo leer el audio elegido; se usará el tono de alarma predeterminado.</string>
     <string name="sources_title">Avisarme cuando vuelva</string>
     <string name="source_wifi">Wi-Fi</string>
-    <string name="source_wifi_desc">El router vuelve a conectarse</string>
+    <string name="source_wifi_desc">Detecta cuando se pierde y vuelve la conexión Wi-Fi</string>
     <string name="source_charger">Cargador</string>
-    <string name="source_charger_desc">Dejalo enchufado antes de activar</string>
+    <string name="source_charger_desc">Detecta cuando se interrumpe y vuelve la carga</string>
 </resources>

@@ -1,4 +1,4 @@
-package com.example.ui.theme
+package com.pritagoras.volvio.ui.theme
 
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.darkColorScheme
@@ -9,7 +9,7 @@ import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
 
 @Immutable
-data class LuzWifiExtendedColors(
+data class VolvioExtendedColors(
     val canvasTop: Color,
     val canvasBottom: Color,
     val cardElevated: Color,
@@ -21,8 +21,8 @@ data class LuzWifiExtendedColors(
     val wifiConnected: Color
 )
 
-val LocalLuzWifiColors = staticCompositionLocalOf {
-    LuzWifiExtendedColors(
+val LocalVolvioColors = staticCompositionLocalOf {
+    VolvioExtendedColors(
         canvasTop = MidnightCanvas,
         canvasBottom = MidnightDeep,
         cardElevated = MidnightSurfaceElevated,
@@ -35,7 +35,7 @@ val LocalLuzWifiColors = staticCompositionLocalOf {
     )
 }
 
-private val LuzWifiDarkColorScheme = darkColorScheme(
+private val VolvioDarkColorScheme = darkColorScheme(
     primary = CyanPulse,
     onPrimary = MidnightCanvas,
     primaryContainer = MidnightSurfaceElevated,
@@ -58,10 +58,10 @@ private val LuzWifiDarkColorScheme = darkColorScheme(
 )
 
 @Composable
-fun LuzWifiTheme(
+fun VolvioTheme(
     content: @Composable () -> Unit
 ) {
-    val extendedColors = LuzWifiExtendedColors(
+    val extendedColors = VolvioExtendedColors(
         canvasTop = MidnightCanvas,
         canvasBottom = MidnightDeep,
         cardElevated = MidnightSurfaceElevated,
@@ -73,9 +73,9 @@ fun LuzWifiTheme(
         wifiConnected = EmeraldOnline
     )
 
-    CompositionLocalProvider(LocalLuzWifiColors provides extendedColors) {
+    CompositionLocalProvider(LocalVolvioColors provides extendedColors) {
         MaterialTheme(
-            colorScheme = LuzWifiDarkColorScheme,
+            colorScheme = VolvioDarkColorScheme,
             typography = Typography,
             content = content
         )

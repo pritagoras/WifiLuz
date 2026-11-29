@@ -1,4 +1,4 @@
-package com.example.service
+package com.pritagoras.volvio.service
 
 import android.app.Notification
 import android.app.NotificationChannel
@@ -28,10 +28,10 @@ import android.os.VibratorManager
 import androidx.core.app.NotificationCompat
 import androidx.core.app.ServiceCompat
 import androidx.core.content.ContextCompat
-import com.example.MainActivity
-import com.example.R
-import com.example.data.AlarmPreferencesRepository
-import com.example.data.AudioMetadataHelper
+import com.pritagoras.volvio.MainActivity
+import com.pritagoras.volvio.R
+import com.pritagoras.volvio.data.AlarmPreferencesRepository
+import com.pritagoras.volvio.data.AudioMetadataHelper
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -338,7 +338,7 @@ class WifiWatchService : Service() {
     private fun acquireWakeLock() {
         if (wakeLock?.isHeld == true) return
         val pm = getSystemService(Context.POWER_SERVICE) as PowerManager
-        wakeLock = pm.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "LuzWiFi::AlarmWakeLock").apply {
+        wakeLock = pm.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "Volvio::AlarmWakeLock").apply {
             acquire(15 * 60 * 1000L)
         }
     }
@@ -500,9 +500,9 @@ class WifiWatchService : Service() {
     }
 
     companion object {
-        const val ACTION_START_WATCH = "com.example.action.START_WATCH"
-        const val ACTION_STOP_WATCH = "com.example.action.STOP_WATCH"
-        const val ACTION_STOP_ALARM = "com.example.action.STOP_ALARM"
+        const val ACTION_START_WATCH = "com.pritagoras.volvio.action.START_WATCH"
+        const val ACTION_STOP_WATCH = "com.pritagoras.volvio.action.STOP_WATCH"
+        const val ACTION_STOP_ALARM = "com.pritagoras.volvio.action.STOP_ALARM"
 
         private const val CHANNEL_WATCHING_ID = "wifi_watch_channel"
         private const val CHANNEL_ALARM_ID = "wifi_alarm_channel"

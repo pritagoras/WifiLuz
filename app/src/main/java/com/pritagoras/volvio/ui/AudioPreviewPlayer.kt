@@ -1,10 +1,10 @@
-package com.example.ui
+package com.pritagoras.volvio.ui
 
 import android.content.Context
 import android.media.AudioAttributes
 import android.media.MediaPlayer
 import android.net.Uri
-import com.example.data.AudioMetadataHelper
+import com.pritagoras.volvio.data.AudioMetadataHelper
 
 class AudioPreviewPlayer(private val context: Context) {
 

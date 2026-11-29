@@ -1,4 +1,4 @@
-package com.example.service
+package com.pritagoras.volvio.service
 
 import android.net.ConnectivityManager
 import android.net.NetworkCapabilities

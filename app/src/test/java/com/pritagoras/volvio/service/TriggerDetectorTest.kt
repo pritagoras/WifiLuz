@@ -1,4 +1,4 @@
-package com.example.service
+package com.pritagoras.volvio.service
 
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue

@@ -1,4 +1,4 @@
-package com.example.service
+package com.pritagoras.volvio.service
 
 /**
  * Tracks one signal (Wi-Fi or charger) so the alarm triggers only on a fresh connection.

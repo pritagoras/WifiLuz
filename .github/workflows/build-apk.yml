@@ -1,5 +1,5 @@
 
-name: Build APK de prueba
+name: Build Volvió (Android)
 
 on:
   workflow_dispatch:
@@ -14,7 +14,7 @@ permissions:
 
 jobs:
   build:
-    name: Compilar APK debug
+    name: Compilar Volvió
     runs-on: ubuntu-latest
 
     steps:
@@ -75,7 +75,7 @@ jobs:
       - name: Publicar APK
         uses: actions/upload-artifact@v4
         with:
-          name: WifiLuz-debug-apk
+          name: Volvio-debug-apk
           path: app/build/outputs/apk/debug/*.apk
           if-no-files-found: error
           retention-days: 14
