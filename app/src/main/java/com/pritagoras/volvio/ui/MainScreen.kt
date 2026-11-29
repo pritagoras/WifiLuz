@@ -106,7 +106,6 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.pritagoras.volvio.R
 import com.pritagoras.volvio.data.AudioSource
 import com.pritagoras.volvio.service.WatchPhase
-import com.pritagoras.volvio.service.networkSettingsIntent
 import com.pritagoras.volvio.ui.theme.LocalVolvioColors
 
 @Composable
@@ -156,7 +155,7 @@ fun MainScreen(
         }
     }
 
-    // Recovery turns on even if denied: only its notifications are lost.
+    // Recovery turns on even if denied, but then its notice cannot be shown.
     val recoveryPermissionLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.RequestPermission()
     ) { granted ->
@@ -171,9 +170,6 @@ fun MainScreen(
         } else {
             viewModel.setRecoveryEnabled(enabled)
         }
-    }
-    val openNetworkSettings: () -> Unit = {
-        runCatching { context.startActivity(networkSettingsIntent()) }
     }
 
     val audioPickerLauncher = rememberLauncherForActivityResult(
@@ -277,12 +273,7 @@ fun MainScreen(
                             enabled = uiState.phase == WatchPhase.IDLE,
                             onChange = viewModel::setSources
                         )
-                        InternetRecoveryCard(
-                            state = recoveryState,
-                            onToggle = onRecoveryToggle,
-                            onIntervalsChange = viewModel::setRecoveryIntervals,
-                            onOpenNetworkSettings = openNetworkSettings
-                        )
+                        InternetRecoveryCard(state = recoveryState, onToggle = onRecoveryToggle)
                         SongSelectorCard(
                             selectedTitle = uiState.selectedAudioTitle,
                             audioSource = uiState.audioSource,
@@ -359,12 +350,7 @@ fun MainScreen(
                             onChange = viewModel::setSources
                         )
 
-                        InternetRecoveryCard(
-                            state = recoveryState,
-                            onToggle = onRecoveryToggle,
-                            onIntervalsChange = viewModel::setRecoveryIntervals,
-                            onOpenNetworkSettings = openNetworkSettings
-                        )
+                        InternetRecoveryCard(state = recoveryState, onToggle = onRecoveryToggle)
 
                         SongSelectorCard(
                             selectedTitle = uiState.selectedAudioTitle,

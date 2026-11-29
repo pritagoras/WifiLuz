@@ -5,11 +5,9 @@ import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
-import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
-import com.pritagoras.volvio.service.RecoveryConfig
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
@@ -34,19 +32,11 @@ data class AlarmSettings(
     val audioSource: AudioSource = AudioSource.DEFAULT
 )
 
-/** Settings of the Internet recovery feature, independent from the alarm. */
+/** Settings of the Internet recovery notice, independent from the alarm. */
 data class RecoverySettings(
     val enabled: Boolean = false,
-    val confirmSeconds: Int = 30,
-    /** 0 = react only to system events. */
-    val checkMinutes: Int = 5,
     val lastRecoveryAt: Long? = null
-) {
-    fun toConfig() = RecoveryConfig(
-        confirmDelayMs = confirmSeconds * 1_000L,
-        checkIntervalMs = checkMinutes * 60_000L
-    )
-}
+)
 
 class AlarmPreferencesRepository(private val context: Context) {
 
@@ -60,8 +50,6 @@ class AlarmPreferencesRepository(private val context: Context) {
         val AUDIO_TITLE = stringPreferencesKey("selected_audio_title")
         val AUDIO_SOURCE = stringPreferencesKey("selected_audio_source")
         val RECOVERY_ENABLED = booleanPreferencesKey("recovery_enabled")
-        val RECOVERY_CONFIRM_SECONDS = intPreferencesKey("recovery_confirm_seconds")
-        val RECOVERY_CHECK_MINUTES = intPreferencesKey("recovery_check_minutes")
         val RECOVERY_LAST_SUCCESS = longPreferencesKey("recovery_last_success")
     }
 
@@ -89,8 +77,6 @@ class AlarmPreferencesRepository(private val context: Context) {
         .map { prefs ->
             RecoverySettings(
                 enabled = prefs[Keys.RECOVERY_ENABLED] ?: false,
-                confirmSeconds = (prefs[Keys.RECOVERY_CONFIRM_SECONDS] ?: 30).coerceIn(10, 600),
-                checkMinutes = (prefs[Keys.RECOVERY_CHECK_MINUTES] ?: 5).coerceIn(0, 120),
                 lastRecoveryAt = prefs[Keys.RECOVERY_LAST_SUCCESS]
             )
         }
@@ -101,13 +87,6 @@ class AlarmPreferencesRepository(private val context: Context) {
 
     suspend fun setRecoveryEnabled(enabled: Boolean) {
         context.dataStore.edit { prefs -> prefs[Keys.RECOVERY_ENABLED] = enabled }
-    }
-
-    suspend fun setRecoveryIntervals(confirmSeconds: Int, checkMinutes: Int) {
-        context.dataStore.edit { prefs ->
-            prefs[Keys.RECOVERY_CONFIRM_SECONDS] = confirmSeconds
-            prefs[Keys.RECOVERY_CHECK_MINUTES] = checkMinutes
-        }
     }
 
     suspend fun setLastRecovery(timestamp: Long) {

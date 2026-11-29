@@ -22,6 +22,7 @@ import android.net.Uri
 import android.os.Build
 import android.os.IBinder
 import android.os.PowerManager
+import android.os.SystemClock
 import android.os.VibrationEffect
 import android.os.Vibrator
 import android.os.VibratorManager
@@ -37,8 +38,14 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 
+/**
+ * The single foreground service. It hosts two independent features: the alarm (Wi-Fi and
+ * charger) and the Internet recovery notice. It stops when neither is on.
+ */
 class WifiWatchService : Service() {
 
     private val serviceScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
@@ -57,6 +64,11 @@ class WifiWatchService : Service() {
     private var vibrator: Vibrator? = null
     private var isRinging = false
     private var startJob: Job? = null
+    private var internetMonitor: WifiLinkMonitor? = null
+
+    private val isAlarmActive: Boolean
+        get() = isRinging || startJob?.isActive == true ||
+            wifiDetector != null || chargerDetector != null
 
     override fun onCreate() {
         super.onCreate()
@@ -66,13 +78,30 @@ class WifiWatchService : Service() {
         audioManager = getSystemService(Context.AUDIO_SERVICE) as AudioManager
         vibrator = resolveVibrator()
         ensureNotificationChannels()
+        observeRecoverySetting()
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         when (intent?.action) {
             ACTION_STOP_ALARM, ACTION_STOP_WATCH -> {
-                stopAllAndFinish()
-                return START_NOT_STICKY
+                stopAlarm()
+                return if (internetMonitor != null) START_STICKY else START_NOT_STICKY
+            }
+            ACTION_MONITOR_INTERNET -> {
+                enterForeground(currentNotification())
+                serviceScope.launch {
+                    val enabled = preferencesRepository.getRecoverySettings().enabled
+                    if (!enabled && !isAlarmActive) finishService()
+                }
+            }
+            ACTION_DISABLE_RECOVERY -> {
+                val alarmActive = isAlarmActive
+                serviceScope.launch {
+                    preferencesRepository.setRecoveryEnabled(false)
+                    stopInternetMonitor()
+                    if (!isAlarmActive) finishService()
+                }
+                return if (alarmActive) START_STICKY else START_NOT_STICKY
             }
             ACTION_START_WATCH -> startWatching(restartedBySystem = false)
             // START_STICKY restart: the system delivers a null intent.
@@ -85,6 +114,7 @@ class WifiWatchService : Service() {
 
     override fun onDestroy() {
         cleanupResources()
+        stopInternetMonitor()
         serviceScope.cancel()
         super.onDestroy()
     }
@@ -97,27 +127,14 @@ class WifiWatchService : Service() {
             buildWatchingNotification(waitingForDrop = false)
         }
 
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-            ServiceCompat.startForeground(
-                this,
-                NOTIFICATION_ID,
-                notification,
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
-                    ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE
-                } else {
-                    0
-                }
-            )
-        } else {
-            startForeground(NOTIFICATION_ID, notification)
-        }
+        enterForeground(notification)
 
         if (wifiDetector != null || chargerDetector != null || startJob?.isActive == true) return
 
         startJob = serviceScope.launch {
             val saved = preferencesRepository.getSettings()
             if (restartedBySystem && !saved.isArmed) {
-                stopAllAndFinish()
+                stopAlarm()
                 return@launch
             }
 
@@ -139,6 +156,70 @@ class WifiWatchService : Service() {
             updateWatchingState()
             if (saved.useWifi) registerWifiCallback()
             if (saved.useCharger) registerBatteryReceiver()
+        }
+    }
+
+    private fun enterForeground(notification: Notification) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            ServiceCompat.startForeground(
+                this,
+                NOTIFICATION_ID,
+                notification,
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+                    ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE
+                } else {
+                    0
+                }
+            )
+        } else {
+            startForeground(NOTIFICATION_ID, notification)
+        }
+    }
+
+    private fun currentNotification(): Notification = when {
+        isRinging -> buildRingingNotification()
+        isAlarmActive -> {
+            val detectors = listOfNotNull(wifiDetector, chargerDetector)
+            buildWatchingNotification(
+                waitingForDrop = detectors.isNotEmpty() && detectors.all { it.awaitingDisconnect }
+            )
+        }
+        else -> buildRecoveryNotification()
+    }
+
+    private fun observeRecoverySetting() {
+        serviceScope.launch {
+            preferencesRepository.recoveryFlow
+                .map { it.enabled }
+                .distinctUntilChanged()
+                .collect { enabled ->
+                    if (enabled) {
+                        startInternetMonitor()
+                    } else if (internetMonitor != null) {
+                        stopInternetMonitor()
+                        if (!isAlarmActive) finishService()
+                    }
+                }
+        }
+    }
+
+    private fun startInternetMonitor() {
+        if (internetMonitor != null) return
+        val tracker = InternetReturnTracker(now = SystemClock::elapsedRealtime)
+        internetMonitor = WifiLinkMonitor(this) { links ->
+            if (tracker.update(links)) onInternetReturned()
+        }.also { it.start() }
+    }
+
+    private fun stopInternetMonitor() {
+        internetMonitor?.stop()
+        internetMonitor = null
+    }
+
+    private fun onInternetReturned() {
+        notificationManager.notify(RESTORED_NOTIFICATION_ID, buildRestoredNotification())
+        serviceScope.launch {
+            preferencesRepository.setLastRecovery(System.currentTimeMillis())
         }
     }
 
@@ -343,14 +424,27 @@ class WifiWatchService : Service() {
         }
     }
 
-    private fun stopAllAndFinish() {
+    /** Stops the alarm only. The service stays if the Internet recovery notice is on. */
+    private fun stopAlarm() {
         cleanupResources()
         WifiWatchRuntimeState.reset()
         serviceScope.launch {
             preferencesRepository.setArmed(false)
-            ServiceCompat.stopForeground(this@WifiWatchService, ServiceCompat.STOP_FOREGROUND_REMOVE)
-            stopSelf()
+            val keepMonitoring = preferencesRepository.getRecoverySettings().enabled
+            if (isAlarmActive) return@launch // Armed again in the meantime.
+            if (keepMonitoring) {
+                startInternetMonitor()
+                runCatching { enterForeground(buildRecoveryNotification()) }
+            } else {
+                finishService()
+            }
         }
+    }
+
+    private fun finishService() {
+        stopInternetMonitor()
+        ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_REMOVE)
+        stopSelf()
     }
 
     private fun cleanupResources() {
@@ -428,6 +522,15 @@ class WifiWatchService : Service() {
                 enableVibration(false)
             }
 
+            val restoredChannel = NotificationChannel(
+                CHANNEL_RESTORED_ID,
+                getString(R.string.notif_channel_restored_name),
+                NotificationManager.IMPORTANCE_DEFAULT
+            ).apply {
+                description = getString(R.string.notif_channel_restored_desc)
+            }
+
+            notificationManager.createNotificationChannel(restoredChannel)
             notificationManager.createNotificationChannel(watchChannel)
             notificationManager.createNotificationChannel(alarmChannel)
         }
@@ -468,6 +571,45 @@ class WifiWatchService : Service() {
             .build()
     }
 
+    private fun openAppIntent(): PendingIntent = PendingIntent.getActivity(
+        this,
+        0,
+        Intent(this, MainActivity::class.java),
+        PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+    )
+
+    /** Ongoing notification used only while the alarm is off. */
+    private fun buildRecoveryNotification(): Notification {
+        val disableIntent = PendingIntent.getService(
+            this,
+            3,
+            Intent(this, WifiWatchService::class.java).apply { action = ACTION_DISABLE_RECOVERY },
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+        return NotificationCompat.Builder(this, CHANNEL_WATCHING_ID)
+            .setSmallIcon(android.R.drawable.stat_notify_sync_noanim)
+            .setContentTitle(getString(R.string.recovery_title))
+            .setContentText(getString(R.string.notif_recovery_text))
+            .setOngoing(true)
+            .setOnlyAlertOnce(true)
+            .setContentIntent(openAppIntent())
+            .addAction(
+                android.R.drawable.ic_menu_close_clear_cancel,
+                getString(R.string.action_deactivate),
+                disableIntent
+            )
+            .build()
+    }
+
+    private fun buildRestoredNotification(): Notification =
+        NotificationCompat.Builder(this, CHANNEL_RESTORED_ID)
+            .setSmallIcon(android.R.drawable.stat_notify_sync_noanim)
+            .setContentTitle(getString(R.string.notif_restored_title))
+            .setContentText(getString(R.string.notif_restored_text))
+            .setAutoCancel(true)
+            .setContentIntent(openAppIntent())
+            .build()
+
     private fun buildRingingNotification(): Notification {
         val openAppIntent = PendingIntent.getActivity(
             this,
@@ -503,11 +645,23 @@ class WifiWatchService : Service() {
         const val ACTION_START_WATCH = "com.pritagoras.volvio.action.START_WATCH"
         const val ACTION_STOP_WATCH = "com.pritagoras.volvio.action.STOP_WATCH"
         const val ACTION_STOP_ALARM = "com.pritagoras.volvio.action.STOP_ALARM"
+        const val ACTION_MONITOR_INTERNET = "com.pritagoras.volvio.action.MONITOR_INTERNET"
+        const val ACTION_DISABLE_RECOVERY = "com.pritagoras.volvio.action.DISABLE_RECOVERY"
+        const val RESTORED_NOTIFICATION_ID = 4103
+        private const val CHANNEL_RESTORED_ID = "internet_restored_channel"
 
         private const val CHANNEL_WATCHING_ID = "wifi_watch_channel"
         private const val CHANNEL_ALARM_ID = "wifi_alarm_channel"
-        private const val NOTIFICATION_ID = 4102
+        const val NOTIFICATION_ID = 4102
         private const val CHARGER = "charger"
+
+        /** Safe to call repeatedly: there is a single service and a single monitor. */
+        fun startInternetMonitoring(context: Context) {
+            val intent = Intent(context, WifiWatchService::class.java)
+                .setAction(ACTION_MONITOR_INTERNET)
+            // Android may refuse a start from the background; the next app open retries.
+            runCatching { ContextCompat.startForegroundService(context, intent) }
+        }
 
         fun startIntent(context: Context): Intent =
             Intent(context, WifiWatchService::class.java).apply { action = ACTION_START_WATCH }

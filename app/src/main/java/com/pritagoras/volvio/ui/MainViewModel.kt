@@ -17,11 +17,7 @@ import com.pritagoras.volvio.data.AlarmPreferencesRepository
 import com.pritagoras.volvio.data.AlarmSettings
 import com.pritagoras.volvio.data.AudioMetadataHelper
 import com.pritagoras.volvio.data.AudioSource
-import com.pritagoras.volvio.data.RecoverySettings
-import com.pritagoras.volvio.service.InternetRecoveryRuntimeState
-import com.pritagoras.volvio.service.InternetRecoveryService
 import com.pritagoras.volvio.service.InternetStatus
-import com.pritagoras.volvio.service.RecoveryPhase
 import com.pritagoras.volvio.service.WifiLinkMonitor
 import com.pritagoras.volvio.service.classifyWifi
 import com.pritagoras.volvio.service.ServiceRuntimeState
@@ -54,11 +50,7 @@ data class MainUiState(
 
 data class RecoveryUiState(
     val enabled: Boolean = false,
-    val status: InternetStatus = InternetStatus.UNKNOWN,
-    val phase: RecoveryPhase = RecoveryPhase.IDLE,
-    val attempts: Int = 0,
-    val confirmSeconds: Int = 30,
-    val checkMinutes: Int = 5,
+    val status: InternetStatus = InternetStatus.DISCONNECTED,
     val lastRecoveryAt: Long? = null
 )
 
@@ -77,26 +69,17 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     private val alarmVolumePercentFlow = MutableStateFlow(readAlarmVolumePercent())
     private val snackbarMessageFlow = MutableStateFlow<String?>(null)
 
-    // Shows the connection status even when recovery is off.
-    private val passiveStatusFlow = MutableStateFlow(InternetStatus.UNKNOWN)
-    private val linkMonitor = WifiLinkMonitor(appContext) { enabled, links ->
-        passiveStatusFlow.value = classifyWifi(enabled, links)
+    // Live status for the screen, also while recovery is off.
+    private val internetStatusFlow = MutableStateFlow(InternetStatus.DISCONNECTED)
+    private val linkMonitor = WifiLinkMonitor(appContext) { links ->
+        internetStatusFlow.value = classifyWifi(links)
     }
 
     val recoveryState: StateFlow<RecoveryUiState> = combine(
         repository.recoveryFlow,
-        InternetRecoveryRuntimeState.state,
-        passiveStatusFlow
-    ) { settings: RecoverySettings, runtime, passive ->
-        RecoveryUiState(
-            enabled = settings.enabled,
-            status = runtime?.status?.takeIf { it != InternetStatus.UNKNOWN } ?: passive,
-            phase = runtime?.phase ?: RecoveryPhase.IDLE,
-            attempts = runtime?.attempts ?: 0,
-            confirmSeconds = settings.confirmSeconds,
-            checkMinutes = settings.checkMinutes,
-            lastRecoveryAt = settings.lastRecoveryAt
-        )
+        internetStatusFlow
+    ) { settings, status ->
+        RecoveryUiState(settings.enabled, status, settings.lastRecoveryAt)
     }.stateIn(
         scope = viewModelScope,
         started = SharingStarted.WhileSubscribed(5000),
@@ -166,7 +149,9 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         linkMonitor.start()
 
         viewModelScope.launch {
-            if (repository.getRecoverySettings().enabled) InternetRecoveryService.start(appContext)
+            if (repository.getRecoverySettings().enabled) {
+                WifiWatchService.startInternetMonitoring(appContext)
+            }
         }
 
         // Restore active foreground monitoring if process was restarted while armed
@@ -216,13 +201,9 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     fun setRecoveryEnabled(enabled: Boolean) {
         viewModelScope.launch {
             repository.setRecoveryEnabled(enabled)
-            // When turned off, the service sees the preference and stops itself.
-            if (enabled) InternetRecoveryService.start(appContext)
+            // When turned off, the running service sees the preference by itself.
+            if (enabled) WifiWatchService.startInternetMonitoring(appContext)
         }
-    }
-
-    fun setRecoveryIntervals(confirmSeconds: Int, checkMinutes: Int) {
-        viewModelScope.launch { repository.setRecoveryIntervals(confirmSeconds, checkMinutes) }
     }
 
     fun onAudioFilePicked(uri: Uri) {

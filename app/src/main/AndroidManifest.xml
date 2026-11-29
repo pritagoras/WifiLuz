@@ -2,10 +2,6 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
-    <!-- Wi-Fi on/off only; no network names, no location. -->
-    <uses-permission android:name="android.permission.ACCESS_WIFI_STATE" />
-    <!-- Required by reportNetworkConnectivity. The app opens no connections of its own. -->
-    <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
@@ -40,16 +36,7 @@
             android:foregroundServiceType="specialUse">
             <property
                 android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
-                android:value="User-armed alarm that waits for Wi-Fi or charging to return after a power outage and then rings. The user starts and stops it; an ongoing notification is shown while it waits." />
-        </service>
-
-        <service
-            android:name=".service.InternetRecoveryService"
-            android:exported="false"
-            android:foregroundServiceType="specialUse">
-            <property
-                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
-                android:value="User-enabled monitor that detects when the connected Wi-Fi loses Internet access, asks Android to re-validate it and tells the user. The user turns it on and off; an ongoing notification is shown while it runs." />
+                android:value="User-armed alarm that waits for Wi-Fi or charging to return after a power outage and then rings; optionally also notifies when the connected Wi-Fi gets Internet access back. The user turns each feature on and off; an ongoing notification is shown while the service runs." />
         </service>
 
         <receiver

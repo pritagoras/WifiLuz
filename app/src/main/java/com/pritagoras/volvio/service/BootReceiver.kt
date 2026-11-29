@@ -8,7 +8,10 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 
-/** Restarts Internet recovery after a reboot or an app update, only if the user left it on. */
+/**
+ * Resumes the Internet recovery monitor after a reboot or an app update, only if the user
+ * left it on. It does not arm the alarm.
+ */
 class BootReceiver : BroadcastReceiver() {
 
     override fun onReceive(context: Context, intent: Intent) {
@@ -30,6 +33,7 @@ class BootReceiver : BroadcastReceiver() {
 }
 
 suspend fun restoreRecovery(context: Context) {
-    val enabled = AlarmPreferencesRepository(context).getRecoverySettings().enabled
-    if (enabled) InternetRecoveryService.start(context)
+    if (AlarmPreferencesRepository(context).getRecoverySettings().enabled) {
+        WifiWatchService.startInternetMonitoring(context)
+    }
 }

@@ -13,20 +13,18 @@ No mide directamente la red eléctrica: usa la reconexión Wi-Fi o el regreso de
 - Permite elegir una señal o ambas.
 - Reproduce un tono del sistema, un archivo de audio o una alarma incluida en la app.
 - Mantiene una notificación visible mientras la vigilancia está activa.
-- Opcionalmente, recupera Internet cuando el Wi-Fi sigue conectado pero dejó de dar acceso (ver abajo).
-- No requiere cuenta. La alarma no necesita Internet.
+- Opcionalmente, avisa cuando el Wi-Fi recupera Internet (ver abajo).
+- No requiere cuenta ni conexión a Internet.
 
 ## Recuperación de Internet
 
-Cuando el Wi-Fi queda sin Internet, Volvió espera el tiempo elegido, pide a Android que valide de nuevo la red (`reportNetworkConnectivity`) y repite hasta 5 veces con esperas de 30 s a 4 min, con un máximo de 10 intentos cada 30 minutos. Después avisa y deja solo la comprobación periódica.
+Escucha las redes Wi-Fi (`NetworkCallback`) y avisa una vez cuando una conexión que tenía Internet (`NET_CAPABILITY_VALIDATED`) lo pierde durante al menos 10 segundos y lo recupera. No repara ni reconecta el Wi-Fi, y no usa temporizadores, reintentos ni wake locks. Corre dentro del mismo servicio en primer plano que la alarma.
 
-Límites de Android:
+Límites:
 
-- Desde Android 10 una app no puede encender, apagar ni reconectar el Wi-Fi. Volvió abre el panel de red para que lo hagas vos. En Android 7 a 9 tampoco usa las API antiguas.
-- No puede reparar el router ni al proveedor, ni completar un portal cautivo.
-- Si Android sigue considerando válida una red caída, la detección depende de la comprobación periódica.
-- Las esperas se pausan mientras el procesador duerme. Solo la confirmación y el primer intento mantienen el equipo despierto.
-- Si se fuerza la detención de la app, o el fabricante la cierra para ahorrar batería, no funciona hasta abrirla otra vez.
+- Android no vuelve a probar periódicamente una red validada: si el router pierde Internet y el teléfono no genera tráfico que falle, la pérdida puede no registrarse y entonces no hay aviso.
+- Tras una pérdida, Android reintenta con pausas de hasta 10 minutos, así que el aviso puede demorar, sobre todo con la pantalla apagada.
+- Si el Wi-Fi se desconecta (por ejemplo, al reiniciar el router), no cuenta como recuperación; para eso está la alarma Wi-Fi.
 
 ## Identidad Android
 
@@ -55,8 +53,7 @@ El workflow de GitHub Actions ejecuta los tests, compila el APK de depuración y
 4. Probar solo cargador: enchufar, activar, interrumpir la corriente y devolverla.
 5. Probar las dos opciones: la alarma debe sonar cuando vuelva cualquiera de las señales seleccionadas.
 6. Probar con ahorro de batería activado y con el teléfono reiniciado.
-7. Recuperación de Internet: desconectar el cable de Internet del router (sin apagar el Wi-Fi), esperar y volver a conectarlo. Repetir con la app cerrada y la pantalla apagada.
-8. Probar en una red con portal cautivo, cambiar de red durante un corte y reiniciar el teléfono con la función activada.
+7. Recuperación de Internet: sin apagar el Wi-Fi, desconectar el cable de Internet del router, abrir una página, comprobar el estado «sin Internet» y volver a conectarlo. Repetir con la app cerrada y la pantalla apagada.
 
 Un router con batería de respaldo puede seguir transmitiendo Wi-Fi durante un corte eléctrico. También pueden producirse avisos por desconexiones de Wi-Fi o carga que no sean causadas por un corte de luz. No debe utilizarse como sistema de seguridad ni como medición eléctrica.
 
