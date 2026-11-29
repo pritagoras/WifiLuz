@@ -17,6 +17,13 @@ import com.pritagoras.volvio.data.AlarmPreferencesRepository
 import com.pritagoras.volvio.data.AlarmSettings
 import com.pritagoras.volvio.data.AudioMetadataHelper
 import com.pritagoras.volvio.data.AudioSource
+import com.pritagoras.volvio.data.RecoverySettings
+import com.pritagoras.volvio.service.InternetRecoveryRuntimeState
+import com.pritagoras.volvio.service.InternetRecoveryService
+import com.pritagoras.volvio.service.InternetStatus
+import com.pritagoras.volvio.service.RecoveryPhase
+import com.pritagoras.volvio.service.WifiLinkMonitor
+import com.pritagoras.volvio.service.classifyWifi
 import com.pritagoras.volvio.service.ServiceRuntimeState
 import com.pritagoras.volvio.service.WatchPhase
 import com.pritagoras.volvio.service.WifiWatchRuntimeState
@@ -45,6 +52,16 @@ data class MainUiState(
     val useCharger: Boolean = false
 )
 
+data class RecoveryUiState(
+    val enabled: Boolean = false,
+    val status: InternetStatus = InternetStatus.UNKNOWN,
+    val phase: RecoveryPhase = RecoveryPhase.IDLE,
+    val attempts: Int = 0,
+    val confirmSeconds: Int = 30,
+    val checkMinutes: Int = 5,
+    val lastRecoveryAt: Long? = null
+)
+
 class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     private val appContext = application.applicationContext
@@ -59,6 +76,32 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     private val isPreviewPlayingFlow = MutableStateFlow(false)
     private val alarmVolumePercentFlow = MutableStateFlow(readAlarmVolumePercent())
     private val snackbarMessageFlow = MutableStateFlow<String?>(null)
+
+    // Shows the connection status even when recovery is off.
+    private val passiveStatusFlow = MutableStateFlow(InternetStatus.UNKNOWN)
+    private val linkMonitor = WifiLinkMonitor(appContext) { enabled, links ->
+        passiveStatusFlow.value = classifyWifi(enabled, links)
+    }
+
+    val recoveryState: StateFlow<RecoveryUiState> = combine(
+        repository.recoveryFlow,
+        InternetRecoveryRuntimeState.state,
+        passiveStatusFlow
+    ) { settings: RecoverySettings, runtime, passive ->
+        RecoveryUiState(
+            enabled = settings.enabled,
+            status = runtime?.status?.takeIf { it != InternetStatus.UNKNOWN } ?: passive,
+            phase = runtime?.phase ?: RecoveryPhase.IDLE,
+            attempts = runtime?.attempts ?: 0,
+            confirmSeconds = settings.confirmSeconds,
+            checkMinutes = settings.checkMinutes,
+            lastRecoveryAt = settings.lastRecoveryAt
+        )
+    }.stateIn(
+        scope = viewModelScope,
+        started = SharingStarted.WhileSubscribed(5000),
+        initialValue = RecoveryUiState()
+    )
 
     private val wifiCallback = object : ConnectivityManager.NetworkCallback() {
         override fun onAvailable(network: Network) {
@@ -120,6 +163,12 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             connectivityManager.registerNetworkCallback(request, wifiCallback)
         }
 
+        linkMonitor.start()
+
+        viewModelScope.launch {
+            if (repository.getRecoverySettings().enabled) InternetRecoveryService.start(appContext)
+        }
+
         // Restore active foreground monitoring if process was restarted while armed
         viewModelScope.launch {
             val saved = repository.settingsFlow.first()
@@ -134,6 +183,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     override fun onCleared() {
         previewPlayer.stop()
+        linkMonitor.stop()
         runCatching {
             connectivityManager.unregisterNetworkCallback(wifiCallback)
         }
@@ -161,6 +211,18 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     fun setSources(useWifi: Boolean, useCharger: Boolean) {
         viewModelScope.launch { repository.setSources(useWifi, useCharger) }
+    }
+
+    fun setRecoveryEnabled(enabled: Boolean) {
+        viewModelScope.launch {
+            repository.setRecoveryEnabled(enabled)
+            // When turned off, the service sees the preference and stops itself.
+            if (enabled) InternetRecoveryService.start(appContext)
+        }
+    }
+
+    fun setRecoveryIntervals(confirmSeconds: Int, checkMinutes: Int) {
+        viewModelScope.launch { repository.setRecoveryIntervals(confirmSeconds, checkMinutes) }
     }
 
     fun onAudioFilePicked(uri: Uri) {

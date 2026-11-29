@@ -9,7 +9,9 @@ Volvió no recopila, transmite ni comparte datos personales.
 - Consulta el estado de la conexión Wi-Fi y del cargador para detectar interrupciones y reconexiones. No lee el nombre (SSID) de la red ni accede a la ubicación.
 - Guarda únicamente en el dispositivo las preferencias de vigilancia, las señales elegidas y la referencia al audio seleccionado por la persona usuaria.
 - No crea cuentas ni utiliza servidores, analítica, publicidad o herramientas de seguimiento.
-- La aplicación no solicita el permiso de acceso a Internet y no envía información a terceros.
+- La aplicación declara el permiso de acceso a Internet porque Android lo exige para pedirle al sistema que vuelva a comprobar una red. La aplicación no abre conexiones propias ni envía información a terceros.
+- Con **Recuperación de Internet** activada, consulta si el Wi-Fi está encendido y si Android validó el acceso a Internet. La comprobación la hace el propio sistema Android con sus servidores habituales.
+- Guarda en el dispositivo la configuración de esa función y la fecha de la última recuperación.
 
 ## Almacenamiento y control
 

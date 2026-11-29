@@ -68,7 +68,7 @@ jobs:
         run: |
           keytool -genkeypair -keystore "$KEYSTORE_PATH" -storepass solo-ci -keypass solo-ci \
             -alias upload -keyalg RSA -keysize 2048 -validity 1 -dname "CN=CI"
-          gradle :app:bundleRelease --stacktrace
+          gradle :app:bundleRelease :app:assembleRelease --stacktrace
           echo "Permisos del manifiesto final:"
           grep -rhE 'uses-permission|package=' app/build/intermediates/merged_manifests/release | sort -u
 
