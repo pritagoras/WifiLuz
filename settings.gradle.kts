@@ -22,6 +22,6 @@ dependencyResolutionManagement {
   }
 }
 
-rootProject.name = "LuzWiFi"
+rootProject.name = "Volvio"
 
 include(":app")

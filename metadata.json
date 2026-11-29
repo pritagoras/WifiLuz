@@ -1,8 +1,10 @@
 {
-  "name": "LuzWiFi",
-  "description": "Alarma despertadora que suena con tu canción favorita cuando el celular vuelve a conectarse al Wi-Fi tras un corte de luz.",
-  "requestFramePermissions": [],
-  "majorCapabilities": [
-    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
-  ]
+    "name":  "Volvió",
+    "description":  "Alarma para Android que avisa cuando vuelve la conexión Wi-Fi o se restablece la carga del teléfono. Volvió la luz. Volvió.",
+    "requestFramePermissions":  [
+
+                                ],
+    "majorCapabilities":  [
+
+                          ]
 }

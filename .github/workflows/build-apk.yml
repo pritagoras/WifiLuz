@@ -1,18 +1,20 @@
 
-name: Build APK de prueba
+name: Build Volvió (Android)
 
 on:
   workflow_dispatch:
   push:
     branches:
       - main
+      - 'fix/**'
+  pull_request:
 
 permissions:
   contents: read
 
 jobs:
   build:
-    name: Compilar APK debug
+    name: Compilar Volvió
     runs-on: ubuntu-latest
 
     steps:
@@ -23,7 +25,7 @@ jobs:
         uses: actions/setup-java@v4
         with:
           distribution: temurin
-          java-version: '17'
+          java-version: '21'
 
       - name: Configurar Gradle
         uses: gradle/actions/setup-gradle@v4
@@ -50,13 +52,30 @@ jobs:
             -validity 10000 \
             -dname "CN=Android Debug,O=Android,C=US"
 
+      - name: Correr tests
+        run: gradle :app:testDebugUnitTest --stacktrace
+
       - name: Compilar APK
         run: gradle :app:assembleDebug --stacktrace
+
+      # Solo comprueba que la versión release compila. La clave es descartable y el
+      # resultado no se publica: el AAB para Play se firma con tu propia clave.
+      - name: Verificar build release
+        env:
+          KEYSTORE_PATH: ${{ runner.temp }}/ci.jks
+          STORE_PASSWORD: solo-ci
+          KEY_PASSWORD: solo-ci
+        run: |
+          keytool -genkeypair -keystore "$KEYSTORE_PATH" -storepass solo-ci -keypass solo-ci \
+            -alias upload -keyalg RSA -keysize 2048 -validity 1 -dname "CN=CI"
+          gradle :app:bundleRelease :app:assembleRelease --stacktrace
+          echo "Permisos del manifiesto final:"
+          grep -rhE 'uses-permission|package=' app/build/intermediates/merged_manifests/release | sort -u
 
       - name: Publicar APK
         uses: actions/upload-artifact@v4
         with:
-          name: WifiLuz-debug-apk
+          name: Volvio-debug-apk
           path: app/build/outputs/apk/debug/*.apk
           if-no-files-found: error
           retention-days: 14
